@@ -163,6 +163,8 @@ async function main() {
     'stop-localhost.bat',
     'status-localhost.bat',
     'start-localhost-console.bat',
+    'migrate-to-postgres.bat',
+    'scripts/migrate-local-to-postgres.mjs',
     'PANDUAN_LOCALHOST.md',
     'PANDUAN_INSTALLER_SOFTWARE.md',
   ];
@@ -170,7 +172,9 @@ async function main() {
   for (const rel of filesToCopy) {
     const src = path.resolve(ROOT, rel);
     if (fs.existsSync(src)) {
-      fs.copyFileSync(src, path.resolve(PORTABLE_DIR, rel));
+      const dest = path.resolve(PORTABLE_DIR, rel);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(src, dest);
     }
   }
 
