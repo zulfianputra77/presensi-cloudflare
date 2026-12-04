@@ -618,6 +618,16 @@ apiRouter.get('/config', async (_req: Request, res: Response) => {
         jam_pulang_akhir: cfg.jam_pulang_akhir || '17:00',
         mode_absen: cfg.mode_absen || 'masuk_pulang',
         jadwal_harian: jadwalHarian,
+        school_name: cfg.school_name || 'SMP NEGERI 004 JAMBI',
+        school_npsn: cfg.school_npsn || '',
+        school_jenjang: cfg.school_jenjang || 'SMP / MTs',
+        school_address: cfg.school_address || '',
+        school_phone: cfg.school_phone || '',
+        school_email: cfg.school_email || '',
+        school_website: cfg.school_website || '',
+        school_headmaster: cfg.school_headmaster || '',
+        school_headmaster_nip: cfg.school_headmaster_nip || '',
+        school_logo: cfg.school_logo || '',
       },
     });
   } catch (error: any) {
@@ -634,12 +644,38 @@ apiRouter.post('/config', requireAuth, async (req: Request, res: Response) => {
     if (newConfig.jam_pulang_akhir) await storage.saveConfigKey('jam_pulang_akhir', newConfig.jam_pulang_akhir);
     if (newConfig.mode_absen) await storage.saveConfigKey('mode_absen', newConfig.mode_absen);
 
+    // School Profile Settings
+    if (typeof newConfig.school_name === 'string') {
+      await storage.saveConfigKey('school_name', newConfig.school_name.trim() || 'SMP NEGERI 004 JAMBI');
+    }
+    const optionalSchoolKeys = [
+      'school_npsn',
+      'school_jenjang',
+      'school_address',
+      'school_phone',
+      'school_email',
+      'school_website',
+      'school_headmaster',
+      'school_headmaster_nip',
+      'school_logo',
+    ];
+    for (const key of optionalSchoolKeys) {
+      if (typeof newConfig[key] === 'string') {
+        await storage.saveConfigKey(key, newConfig[key]);
+      }
+    }
+
     if (newConfig.jadwal_harian) {
       const parsed = typeof newConfig.jadwal_harian === 'string'
         ? JSON.parse(newConfig.jadwal_harian)
         : newConfig.jadwal_harian;
       await storage.saveConfigKey('jadwal_harian', JSON.stringify(parsed));
-    } else {
+    } else if (
+      newConfig.jam_masuk_mulai ||
+      newConfig.jam_masuk_akhir ||
+      newConfig.jam_pulang_mulai ||
+      newConfig.jam_pulang_akhir
+    ) {
       const curCfg = await storage.getConfig();
       let jadwalHarian: any = {};
       try { jadwalHarian = JSON.parse(curCfg.jadwal_harian || '{}'); } catch {}
@@ -656,7 +692,7 @@ apiRouter.post('/config', requireAuth, async (req: Request, res: Response) => {
       await storage.saveConfigKey('jadwal_harian', JSON.stringify(jadwalHarian));
     }
 
-    return res.json({ success: true, message: 'Konfigurasi jadwal operasional berhasil disimpan' });
+    return res.json({ success: true, message: 'Konfigurasi berhasil disimpan' });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
   }
@@ -1186,18 +1222,62 @@ apiRouter.get('/absensi/rekap-bulanan', async (req: Request, res: Response) => {
 // Excel Export
 apiRouter.post('/absensi/export-excel', async (req: Request, res: Response) => {
   try {
-    const { type, filters } = req.body;
+    const { type, filters = {} } = req.body;
     const wb = XLSX.utils.book_new();
+    const cfg = await storage.getConfig();
+
+    const schoolName = (cfg.school_name || 'SMP NEGERI 004 JAMBI').trim();
+    const schoolJenjang = (cfg.school_jenjang || '').trim();
+    const schoolNpsn = (cfg.school_npsn || '').trim();
+    const schoolAddress = (cfg.school_address || '').trim();
+    const schoolPhone = (cfg.school_phone || '').trim();
+    const schoolEmail = (cfg.school_email || '').trim();
+    const schoolWebsite = (cfg.school_website || '').trim();
+    const schoolHeadmaster = (cfg.school_headmaster || '').trim();
+    const schoolHeadmasterNip = (cfg.school_headmaster_nip || '').trim();
+
+    const monthNames = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+
+    const buildKopRows = (titleText: string, subtitleText: string): any[][] => {
+      const kop: any[][] = [];
+      kop.push([schoolName.toUpperCase()]);
+      const metaParts = [
+        schoolJenjang ? `Jenjang: ${schoolJenjang}` : '',
+        schoolNpsn ? `NPSN: ${schoolNpsn}` : '',
+      ].filter(Boolean);
+      if (metaParts.length > 0) {
+        kop.push([metaParts.join('  •  ')]);
+      }
+      const contactParts = [
+        schoolAddress,
+        schoolPhone ? `Telp: ${schoolPhone}` : '',
+        schoolEmail ? `Email: ${schoolEmail}` : '',
+        schoolWebsite,
+      ].filter(Boolean);
+      if (contactParts.length > 0) {
+        kop.push([contactParts.join('  |  ')]);
+      }
+      kop.push(['']);
+      kop.push([titleText]);
+      kop.push([subtitleText]);
+      kop.push(['']);
+      return kop;
+    };
 
     if (type === 'laporan_bulanan') {
-      const { bulan, tahun, kelas } = filters;
-      const startDate = new Date(tahun, bulan, 1);
+      const bulan = Number(filters.bulan ?? new Date().getMonth());
+      const tahun = Number(filters.tahun ?? new Date().getFullYear());
+      const kelas = filters.kelas || '';
       const endDate = new Date(tahun, bulan + 1, 0);
       const daysInMonth = endDate.getDate();
       const startStr = `${tahun}-${String(bulan + 1).padStart(2, '0')}-01`;
       const endStr = `${tahun}-${String(bulan + 1).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
+      const todayStr = getTodayStr();
+      const bulanLabel = monthNames[bulan] || String(bulan + 1);
 
-      const cfg = await storage.getConfig();
       let jadwalHarian = {};
       try { jadwalHarian = JSON.parse(cfg.jadwal_harian || '{}'); } catch {}
 
@@ -1215,11 +1295,16 @@ apiRouter.post('/absensi/export-excel', async (req: Request, res: Response) => {
       const headers = ['No', 'Nama Siswa', 'NISN', 'Kelas'];
       for (let d = 1; d <= daysInMonth; d++) headers.push(String(d));
       headers.push('H', 'S', 'I', 'A', '%');
+      const totalCols = headers.length;
 
-      const rows: any[][] = [headers];
+      const kopRows = buildKopRows(
+        'REKAPITULASI KEHADIRAN BULANAN SISWA',
+        `Bulan: ${bulanLabel} ${tahun}    |    Kelas: ${kelas || 'Semua Kelas'}`
+      );
+      const rows: any[][] = [...kopRows, headers];
 
       studentList.forEach((s, idx) => {
-        const row: any[] = [idx + 1, s.nama, s.nisn, s.kelas];
+        const row: any[] = [idx + 1, s.nama, String(s.nisn || ''), s.kelas];
         let h = 0, sc = 0, i = 0, a = 0, eff = 0;
 
         for (let day = 1; day <= daysInMonth; day++) {
@@ -1231,6 +1316,8 @@ apiRouter.post('/absensi/export-excel', async (req: Request, res: Response) => {
 
           if (isHoliday || isRoutineOff) {
             row.push('L');
+          } else if (curStr > todayStr) {
+            row.push('');
           } else {
             eff++;
             const st = absenMap[`${curStr}_${s.nisn}`];
@@ -1245,8 +1332,52 @@ apiRouter.post('/absensi/export-excel', async (req: Request, res: Response) => {
         rows.push(row);
       });
 
+      rows.push(['']);
+      rows.push(['Keterangan: H = Hadir, S = Sakit, I = Izin, A = Alpa, L = Hari Libur']);
+      if (schoolHeadmaster || schoolHeadmasterNip) {
+        const sigCol = Math.max(4, totalCols - 6);
+        const makeSigRow = (text: string) => {
+          const arr = new Array(totalCols).fill('');
+          arr[sigCol] = text;
+          return arr;
+        };
+        rows.push(['']);
+        rows.push(makeSigRow('Mengetahui,'));
+        rows.push(makeSigRow(`Kepala ${schoolName}`));
+        rows.push(['']);
+        rows.push(['']);
+        rows.push(makeSigRow(schoolHeadmaster || '........................................'));
+        if (schoolHeadmasterNip) {
+          rows.push(makeSigRow(`NIP. ${schoolHeadmasterNip}`));
+        }
+      }
+
       const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!merges'] = [];
+      for (let r = 0; r < kopRows.length; r++) {
+        if (kopRows[r][0]) {
+          ws['!merges'].push({ s: { r, c: 0 }, e: { r, c: totalCols - 1 } });
+        }
+      }
+      ws['!cols'] = [
+        { wch: 5 },
+        { wch: 28 },
+        { wch: 16 },
+        { wch: 11 },
+        ...Array.from({ length: daysInMonth }, () => ({ wch: 4 })),
+        { wch: 5 },
+        { wch: 5 },
+        { wch: 5 },
+        { wch: 5 },
+        { wch: 7 },
+      ];
+
       XLSX.utils.book_append_sheet(wb, ws, 'Rekap Bulanan');
+      const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      const safeKelas = kelas ? `_${String(kelas).replace(/[^a-zA-Z0-9_-]+/g, '_')}` : '';
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename=Rekap_Bulanan_${bulanLabel}_${tahun}${safeKelas}.xlsx`);
+      return res.send(buffer);
     } else {
       // Monitoring & Log
       const fStart = filters.tanggalMulai || getTodayStr();
@@ -1258,7 +1389,12 @@ apiRouter.post('/absensi/export-excel', async (req: Request, res: Response) => {
       const absenMap: Record<string, any> = {};
       absensiRows.forEach(a => { absenMap[`${a.tanggal}_${a.nisn}`] = a; });
 
-      const logRows: any[][] = [['No', 'Tanggal', 'NISN', 'Nama Siswa', 'Kelas', 'Jam Datang', 'Jam Pulang', 'Keterangan', 'Status']];
+      const headers = ['No', 'Tanggal', 'NISN', 'Nama Siswa', 'Kelas', 'Jam Datang', 'Jam Pulang', 'Keterangan', 'Status'];
+      const kopRows = buildKopRows(
+        'LAPORAN LOG PRESENSI HARIAN SISWA',
+        `Periode: ${fStart} s.d. ${fEnd}    |    Kelas: ${filterKelas || 'Semua Kelas'}`
+      );
+      const logRows: any[][] = [...kopRows, headers];
       let counter = 1;
 
       const dStart = new Date(fStart + 'T00:00:00');
@@ -1275,7 +1411,7 @@ apiRouter.post('/absensi/export-excel', async (req: Request, res: Response) => {
           logRows.push([
             counter++,
             curDateStr,
-            s.nisn,
+            String(s.nisn || ''),
             s.nama,
             s.kelas,
             item?.jamDatang || '-',
@@ -1287,6 +1423,23 @@ apiRouter.post('/absensi/export-excel', async (req: Request, res: Response) => {
       }
 
       const ws = XLSX.utils.aoa_to_sheet(logRows);
+      ws['!merges'] = [];
+      for (let r = 0; r < kopRows.length; r++) {
+        if (kopRows[r][0]) {
+          ws['!merges'].push({ s: { r, c: 0 }, e: { r, c: headers.length - 1 } });
+        }
+      }
+      ws['!cols'] = [
+        { wch: 5 },
+        { wch: 13 },
+        { wch: 16 },
+        { wch: 28 },
+        { wch: 11 },
+        { wch: 12 },
+        { wch: 12 },
+        { wch: 24 },
+        { wch: 15 },
+      ];
       XLSX.utils.book_append_sheet(wb, ws, 'Log Presensi');
     }
 

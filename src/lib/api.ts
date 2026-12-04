@@ -142,7 +142,20 @@ export const api = {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Presensi_${type}_${Date.now()}.xlsx`;
+
+    let downloadFilename = `Presensi_${type}_${Date.now()}.xlsx`;
+    if (type === 'laporan_bulanan' && filters) {
+      const monthNames = [
+        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+      ];
+      const bulanNama = monthNames[Number(filters.bulan ?? 0)] || String(Number(filters.bulan ?? 0) + 1);
+      const tahunNama = filters.tahun || new Date().getFullYear();
+      const kelasPart = filters.kelas ? `_${String(filters.kelas).replace(/[^a-zA-Z0-9_-]+/g, '_')}` : '_Semua_Kelas';
+      downloadFilename = `Rekap_Bulanan_${bulanNama}_${tahunNama}${kelasPart}.xlsx`;
+    }
+
+    a.download = downloadFilename;
     document.body.appendChild(a);
     a.click();
     a.remove();

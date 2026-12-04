@@ -50,12 +50,20 @@ import {
   SlidersHorizontal,
   ToggleLeft,
   ToggleRight,
-  Power
+  Power,
+  Building2,
+  Printer
 } from 'lucide-react';
 import PanduanDeployModal from './components/PanduanDeployModal.tsx';
 import ScannerLiveKioskView from './components/ScannerLiveKioskView.tsx';
 import PengajuanIzinSiswaView from './components/PengajuanIzinSiswaView.tsx';
 import PersetujuanIzinAdminView from './components/PersetujuanIzinAdminView.tsx';
+import PengaturanSekolahView from './components/PengaturanSekolahView.tsx';
+import {
+  PERMANENT_COPYRIGHT,
+  DEFAULT_SCHOOL_PROFILE,
+  type SchoolProfile,
+} from './constants/copyright.ts';
 
 interface CurrentUser {
   role: 'admin' | 'guru' | 'wakel' | 'siswa';
@@ -104,6 +112,7 @@ export default function App() {
   const [kelasList, setKelasList] = useState<string[]>([]);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [dbStatus, setDbStatus] = useState<{ connected: boolean; provider: string; host?: string; lastError?: string } | null>(null);
+  const [schoolProfile, setSchoolProfile] = useState<SchoolProfile>(DEFAULT_SCHOOL_PROFILE);
 
   useEffect(() => {
     fetch('/api/database/status')
@@ -111,6 +120,27 @@ export default function App() {
       .then(data => {
         if (data && data.success) {
           setDbStatus(data);
+        }
+      })
+      .catch(console.error);
+
+    api.getConfig()
+      .then(res => {
+        if (res && res.success && res.data) {
+          const nextProfile: SchoolProfile = {
+            school_name: res.data.school_name || DEFAULT_SCHOOL_PROFILE.school_name,
+            school_npsn: res.data.school_npsn || '',
+            school_jenjang: res.data.school_jenjang || DEFAULT_SCHOOL_PROFILE.school_jenjang,
+            school_address: res.data.school_address || '',
+            school_phone: res.data.school_phone || '',
+            school_email: res.data.school_email || '',
+            school_website: res.data.school_website || '',
+            school_headmaster: res.data.school_headmaster || '',
+            school_headmaster_nip: res.data.school_headmaster_nip || '',
+            school_logo: res.data.school_logo || '',
+          };
+          setSchoolProfile(nextProfile);
+          document.title = `E-Absensi | ${nextProfile.school_name}`;
         }
       })
       .catch(console.error);
@@ -263,13 +293,14 @@ export default function App() {
         onClose={() => setIsKioskMode(false)}
         showToast={showToast}
         kelasList={kelasList}
+        schoolProfile={schoolProfile}
       />
     );
   }
 
   if (!currentUser) {
     return (
-      <div className="relative min-h-screen flex items-center justify-center p-4 overflow-hidden bg-slate-950 font-sans">
+      <div className="relative min-h-screen flex flex-col items-center justify-center p-4 overflow-hidden bg-slate-950 font-sans">
         {/* Background glow effects */}
         <div className="absolute inset-0 z-0">
           <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950"></div>
@@ -277,19 +308,42 @@ export default function App() {
           <div className="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-blue-700 rounded-full mix-blend-multiply filter blur-[128px] opacity-25 animate-pulse"></div>
         </div>
 
-        <div className="relative z-10 w-full max-w-5xl bg-white/10 backdrop-blur-xl rounded-3xl shadow-2xl overflow-hidden border border-white/10 flex flex-col lg:flex-row">
-          {/* Left Hero */}
-          <div className="w-full lg:w-5/12 relative p-8 lg:p-10 flex flex-col justify-between text-white bg-slate-900/90 border-b lg:border-b-0 lg:border-r border-white/10">
-            <div>
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg">
-                  <School className="w-5 h-5 text-white" />
+        <div className="relative z-10 w-full max-w-5xl bg-white/10 backdrop-blur-xl rounded-3xl shadow-2xl overflow-hidden border border-white/10 flex flex-col">
+          {/* Permanent Login Header Copyright */}
+          <div
+            data-copyright-locked="true"
+            className="w-full bg-indigo-950/95 border-b border-white/10 px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-indigo-100 select-none"
+          >
+            <span className="flex items-center gap-1.5">
+              <Lock className="w-3 h-3 text-amber-300 shrink-0" />
+              <span>{PERMANENT_COPYRIGHT}</span>
+            </span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+              {schoolProfile.school_name}
+            </span>
+          </div>
+
+          <div className="flex flex-col lg:flex-row">
+            {/* Left Hero */}
+            <div className="w-full lg:w-5/12 relative p-8 lg:p-10 flex flex-col justify-between text-white bg-slate-900/90 border-b lg:border-b-0 lg:border-r border-white/10">
+              <div>
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-11 h-11 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg overflow-hidden shrink-0">
+                    {schoolProfile.school_logo ? (
+                      <img src={schoolProfile.school_logo} alt="Logo Sekolah" className="w-full h-full object-contain bg-white p-0.5" />
+                    ) : (
+                      <School className="w-5 h-5 text-white" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <span className="font-bold tracking-wider text-xs text-indigo-300 block truncate">
+                      {schoolProfile.school_name}
+                    </span>
+                    <div className="text-[10px] text-slate-400 font-mono truncate">
+                      {schoolProfile.school_npsn ? `NPSN: ${schoolProfile.school_npsn}` : (dbStatus?.provider || 'Sistem Presensi Digital')}
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <span className="font-bold tracking-wider text-xs text-indigo-300">SMP NEGERI 004 JAMBI</span>
-                  <div className="text-[10px] text-slate-400 font-mono">PostgreSQL Cloud Database</div>
-                </div>
-              </div>
 
               <h1 className="text-3xl lg:text-4xl font-black leading-tight mb-4">
                 Sistem Absensi <br />
@@ -465,6 +519,15 @@ export default function App() {
               )}
             </div>
           </div>
+          </div>
+
+          {/* Permanent Login Footer Copyright */}
+          <div
+            data-copyright-locked="true"
+            className="w-full bg-slate-950/90 border-t border-white/10 px-5 py-2.5 text-center text-[11px] font-semibold text-slate-300 select-none"
+          >
+            {PERMANENT_COPYRIGHT}
+          </div>
         </div>
 
         {/* Modal Verifikasi Kode Akses Scanner Kiosk */}
@@ -575,13 +638,19 @@ export default function App() {
       >
         {/* Sidebar Header */}
         <div className="h-16 flex items-center px-4 border-b border-indigo-900/50">
-          <div className="w-9 h-9 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center shrink-0 shadow-lg">
-            <QrCode className="w-5 h-5 text-white" />
+          <div className="w-9 h-9 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center shrink-0 shadow-lg overflow-hidden">
+            {schoolProfile.school_logo ? (
+              <img src={schoolProfile.school_logo} alt="Logo" className="w-full h-full object-contain bg-white p-0.5" />
+            ) : (
+              <QrCode className="w-5 h-5 text-white" />
+            )}
           </div>
           {isSidebarOpen && (
-            <div className="ml-3 truncate">
+            <div className="ml-3 truncate min-w-0">
               <h1 className="font-bold text-sm tracking-wide text-white">E-ABSENSI</h1>
-              <p className="text-[9px] text-indigo-300 uppercase tracking-wider font-semibold">PostgreSQL Edition</p>
+              <p className="text-[9px] text-indigo-300 uppercase tracking-wider font-semibold truncate">
+                {schoolProfile.school_name}
+              </p>
             </div>
           )}
         </div>
@@ -688,6 +757,13 @@ export default function App() {
                 collapsed={!isSidebarOpen}
                 onClick={() => { setActiveView('promosi'); setMobileMenuOpen(false); }}
               />
+              <SidebarBtn
+                label="Data Sekolah"
+                icon={<Building2 className="w-4 h-4 text-sky-300" />}
+                active={activeView === 'data-sekolah'}
+                collapsed={!isSidebarOpen}
+                onClick={() => { setActiveView('data-sekolah'); setMobileMenuOpen(false); }}
+              />
             </>
           )}
 
@@ -749,66 +825,81 @@ export default function App() {
       <div className={`flex-1 flex flex-col transition-all duration-300 overflow-hidden ${
         isSidebarOpen ? 'md:ml-64' : 'md:ml-20'
       }`}>
-        {/* Top Navbar */}
-        <header className="h-16 bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between shrink-0 shadow-xs">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => {
-                if (window.innerWidth < 768) setMobileMenuOpen(!mobileMenuOpen);
-                else setIsSidebarOpen(!isSidebarOpen);
-              }}
-              className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <div>
-              <h2 className="text-sm md:text-base font-bold text-slate-800 capitalize">
-                {activeView.replace('-', ' ')}
-              </h2>
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold">
-                {dbStatus?.connected ? (
-                  <div className="flex items-center gap-1.5 text-emerald-600">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>{dbStatus.provider || 'Supabase PostgreSQL'} • Connected</span>
-                  </div>
-                ) : currentUser.role !== 'siswa' ? (
-                  <button
-                    onClick={() => setIsDeployGuideOpen(true)}
-                    className="flex items-center gap-1.5 text-amber-600 hover:text-amber-700 underline cursor-pointer text-left"
-                    title={dbStatus?.lastError || 'Klik untuk cek konfigurasi Supabase'}
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                    <span>In-Memory (Supabase Belum Aktif) • Cek Panduan</span>
-                  </button>
-                ) : (
-                  <div className="flex items-center gap-1.5 text-slate-500">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                    <span>Sistem Terhubung</span>
-                  </div>
-                )}
-              </div>
-            </div>
+        {/* Top Navbar + Permanent Copyright Header for All Roles & Menus */}
+        <header className="bg-white border-b border-slate-200 flex flex-col shrink-0 shadow-xs">
+          <div
+            data-copyright-locked="true"
+            className="bg-[rgb(20,19,82)] text-indigo-100 px-4 md:px-6 py-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold border-b border-indigo-950/80 select-none"
+          >
+            <span className="flex items-center gap-1.5 min-w-0">
+              <Lock className="w-3 h-3 text-amber-300 shrink-0" />
+              <span className="truncate">{PERMANENT_COPYRIGHT}</span>
+            </span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-200 truncate hidden sm:inline">
+              {schoolProfile.school_name}
+            </span>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="text-right hidden sm:block">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Hari Ini</p>
-              <p className="text-xs font-bold text-slate-700">
-                {new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-              </p>
-            </div>
-            {currentUser.role !== 'siswa' && (
+          <div className="h-14 px-4 md:px-6 flex items-center justify-between">
+            <div className="flex items-center gap-3">
               <button
-                onClick={() => setIsDeployGuideOpen(true)}
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition border border-indigo-200"
-                title="Panduan Lengkap Onlinekan Aplikasi & Konfigurasi Server"
+                onClick={() => {
+                  if (window.innerWidth < 768) setMobileMenuOpen(!mobileMenuOpen);
+                  else setIsSidebarOpen(!isSidebarOpen);
+                }}
+                className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition"
               >
-                <Globe className="w-3.5 h-3.5" />
-                <span>Panduan Server</span>
+                <Menu className="w-5 h-5" />
               </button>
-            )}
-            <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600">
-              <Bell className="w-4 h-4" />
+              <div>
+                <h2 className="text-sm md:text-base font-bold text-slate-800 capitalize">
+                  {activeView.replace('-', ' ')}
+                </h2>
+                <div className="flex items-center gap-1.5 text-[10px] font-semibold">
+                  {dbStatus?.connected ? (
+                    <div className="flex items-center gap-1.5 text-emerald-600">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                      <span>{dbStatus.provider || 'Supabase PostgreSQL'} • Connected</span>
+                    </div>
+                  ) : currentUser.role !== 'siswa' ? (
+                    <button
+                      onClick={() => setIsDeployGuideOpen(true)}
+                      className="flex items-center gap-1.5 text-amber-600 hover:text-amber-700 underline cursor-pointer text-left"
+                      title={dbStatus?.lastError || 'Klik untuk cek konfigurasi Supabase'}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                      <span>In-Memory (Supabase Belum Aktif) • Cek Panduan</span>
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-1.5 text-slate-500">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                      <span>Sistem Terhubung</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="text-right hidden sm:block">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Hari Ini</p>
+                <p className="text-xs font-bold text-slate-700">
+                  {new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                </p>
+              </div>
+              {currentUser.role !== 'siswa' && (
+                <button
+                  onClick={() => setIsDeployGuideOpen(true)}
+                  className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition border border-indigo-200"
+                  title="Panduan Lengkap Onlinekan Aplikasi & Konfigurasi Server"
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>Panduan Server</span>
+                </button>
+              )}
+              <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600">
+                <Bell className="w-4 h-4" />
+              </div>
             </div>
           </div>
         </header>
@@ -835,6 +926,7 @@ export default function App() {
               kelasList={kelasList}
               showToast={showToast}
               dbStatus={dbStatus}
+              schoolProfile={schoolProfile}
             />
           )}
 
@@ -865,6 +957,7 @@ export default function App() {
             <RekapBulananView
               kelasList={kelasList}
               showToast={showToast}
+              schoolProfile={schoolProfile}
             />
           )}
 
@@ -889,9 +982,22 @@ export default function App() {
             />
           )}
 
+          {activeView === 'data-sekolah' && currentUser.role === 'admin' && (
+            <PengaturanSekolahView
+              schoolProfile={schoolProfile}
+              onSaved={(updated) => {
+                setSchoolProfile(updated);
+                document.title = `E-Absensi | ${updated.school_name}`;
+                setRefreshTrigger((prev) => prev + 1);
+              }}
+              showToast={showToast}
+            />
+          )}
+
           {activeView === 'kartu-saya' && currentUser.role === 'siswa' && (
             <KartuSayaView
               currentUser={currentUser}
+              schoolProfile={schoolProfile}
             />
           )}
 
@@ -2195,7 +2301,17 @@ function DaftarHadirView({ currentUser, kelasList, showToast }: { currentUser: C
 // --------------------------------------------------------------------------
 // 3. DATA SISWA VIEW (CRUD, PDF CETAK KARTU, IMPORT EXCEL)
 // --------------------------------------------------------------------------
-function DataSiswaView({ kelasList, showToast, dbStatus }: { kelasList: string[]; showToast: any; dbStatus?: any }) {
+function DataSiswaView({
+  kelasList,
+  showToast,
+  dbStatus,
+  schoolProfile = DEFAULT_SCHOOL_PROFILE,
+}: {
+  kelasList: string[];
+  showToast: any;
+  dbStatus?: any;
+  schoolProfile?: SchoolProfile;
+}) {
   const [students, setStudents] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [filterKelas, setFilterKelas] = useState('');
@@ -2368,7 +2484,7 @@ function DataSiswaView({ kelasList, showToast, dbStatus }: { kelasList: string[]
       doc.text('KARTU ABSENSI DIGITAL', x + cardWidth / 2, y + 6, { align: 'center' });
       doc.setFontSize(6);
       doc.setFont('helvetica', 'normal');
-      doc.text('SMP NEGERI 004 JAMBI', x + cardWidth / 2, y + 10, { align: 'center' });
+      doc.text((schoolProfile.school_name || 'SMP NEGERI 004 JAMBI').toUpperCase().slice(0, 42), x + cardWidth / 2, y + 10, { align: 'center' });
 
       // QR Code
       const qrDataUrl = await QRCode.toDataURL(s.nisn, { margin: 1, width: 120 });
@@ -3173,7 +3289,15 @@ function MonitoringView({ currentUser, kelasList, showToast }: { currentUser: Cu
 // --------------------------------------------------------------------------
 // 7. REKAP BULANAN VIEW (MATRIX 1-31 DAYS)
 // --------------------------------------------------------------------------
-function RekapBulananView({ kelasList, showToast }: { kelasList: string[]; showToast: any }) {
+function RekapBulananView({
+  kelasList,
+  showToast,
+  schoolProfile = DEFAULT_SCHOOL_PROFILE,
+}: {
+  kelasList: string[];
+  showToast: any;
+  schoolProfile?: SchoolProfile;
+}) {
   const [bulan, setBulan] = useState(new Date().getMonth());
   const [tahun, setTahun] = useState(new Date().getFullYear());
   const [kelas, setKelas] = useState('');
@@ -3204,19 +3328,338 @@ function RekapBulananView({ kelasList, showToast }: { kelasList: string[]; showT
     api.exportExcel('laporan_bulanan', { bulan, tahun, kelas });
   };
 
+  const handleExportPdf = () => {
+    if (!reportData || !Array.isArray(reportData.students) || reportData.students.length === 0) {
+      showToast('Tidak ada data siswa untuk dicetak.', 'error');
+      return;
+    }
+
+    showToast('Menyiapkan PDF Rekap Bulanan dengan KOP Sekolah...');
+
+    const doc = new jsPDF('l', 'mm', 'a4');
+    const pageW = 297;
+    const pageH = 210;
+    const marginX = 12;
+    const contentW = pageW - marginX * 2; // 273mm
+
+    const schoolName = (schoolProfile.school_name || 'SMP NEGERI 004 JAMBI').trim().toUpperCase();
+    const jenjang = (schoolProfile.school_jenjang || '').trim();
+    const npsn = (schoolProfile.school_npsn || '').trim();
+    const address = (schoolProfile.school_address || '').trim();
+    const contacts = [
+      schoolProfile.school_phone ? `Telp. ${schoolProfile.school_phone}` : '',
+      schoolProfile.school_email ? `Email: ${schoolProfile.school_email}` : '',
+      schoolProfile.school_website ? `Web: ${schoolProfile.school_website}` : '',
+    ].filter(Boolean).join('  |  ');
+    const jenjangLine = [jenjang, npsn ? `NPSN: ${npsn}` : ''].filter(Boolean).join('  •  ');
+    const bulanNama = monthNames[bulan] || '';
+    const kelasLabel = kelas || 'Semua Kelas';
+
+    const drawKopAndTitle = (isContinuation = false) => {
+      let cursorY = 10;
+      if (!isContinuation) {
+        if (schoolProfile.school_logo && schoolProfile.school_logo.startsWith('data:image/')) {
+          try {
+            const lower = schoolProfile.school_logo.toLowerCase();
+            const imgFmt = lower.includes('image/jpeg') || lower.includes('image/jpg')
+              ? 'JPEG'
+              : lower.includes('image/webp')
+                ? 'WEBP'
+                : 'PNG';
+            doc.addImage(schoolProfile.school_logo, imgFmt, marginX + 2, cursorY, 17, 17);
+          } catch {
+            // Skip invalid image safely
+          }
+        }
+
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(13);
+        doc.text(schoolName, pageW / 2, cursorY + 5, { align: 'center' });
+
+        let subY = cursorY + 9.5;
+        if (jenjangLine) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.5);
+          doc.setTextColor(51, 65, 85);
+          doc.text(jenjangLine, pageW / 2, subY, { align: 'center' });
+          subY += 4;
+        }
+        if (address) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8);
+          doc.setTextColor(71, 85, 105);
+          doc.text(address.slice(0, 110), pageW / 2, subY, { align: 'center' });
+          subY += 3.8;
+        }
+        if (contacts) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.5);
+          doc.setTextColor(100, 116, 139);
+          doc.text(contacts.slice(0, 120), pageW / 2, subY, { align: 'center' });
+          subY += 3.5;
+        }
+
+        const lineY = Math.max(cursorY + 19, subY + 1);
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.7);
+        doc.line(marginX, lineY, pageW - marginX, lineY);
+        doc.setLineWidth(0.25);
+        doc.line(marginX, lineY + 1, pageW - marginX, lineY + 1);
+
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10.5);
+        doc.text('REKAPITULASI KEHADIRAN BULANAN SISWA', pageW / 2, lineY + 6.5, { align: 'center' });
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(51, 65, 85);
+        doc.text(`Bulan: ${bulanNama} ${tahun}    |    Kelas: ${kelasLabel}`, pageW / 2, lineY + 11, { align: 'center' });
+
+        return lineY + 15;
+      } else {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        doc.setTextColor(51, 65, 85);
+        doc.text(`${schoolName} — Rekap Kehadiran ${bulanNama} ${tahun} (${kelasLabel})`, marginX, 12);
+        return 16;
+      }
+    };
+
+    const daysInMonth = Number(reportData.daysInMonth) || 31;
+    const noW = 8;
+    const namaW = 44;
+    const kelasW = 16;
+    const statW = 6.5; // H, S, I, A
+    const pctW = 9;
+    const totalStatW = statW * 4 + pctW; // 35mm
+    const dayW = (contentW - noW - namaW - kelasW - totalStatW) / daysInMonth;
+
+    const drawTableHeader = (y: number) => {
+      const h = 6.5;
+      doc.setFillColor(241, 245, 249);
+      doc.setDrawColor(148, 163, 184);
+      doc.setLineWidth(0.2);
+      doc.rect(marginX, y, contentW, h, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.5);
+      doc.setTextColor(30, 41, 59);
+
+      let x = marginX;
+      doc.text('No', x + noW / 2, y + 4.3, { align: 'center' });
+      x += noW;
+      doc.line(x, y, x, y + h);
+      doc.text('Nama Siswa', x + 1.5, y + 4.3);
+      x += namaW;
+      doc.line(x, y, x, y + h);
+      doc.text('Kelas', x + kelasW / 2, y + 4.3, { align: 'center' });
+      x += kelasW;
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        doc.line(x, y, x, y + h);
+        doc.text(String(d), x + dayW / 2, y + 4.3, { align: 'center' });
+        x += dayW;
+      }
+
+      const statLabels = ['H', 'S', 'I', 'A'];
+      for (const lbl of statLabels) {
+        doc.line(x, y, x, y + h);
+        doc.text(lbl, x + statW / 2, y + 4.3, { align: 'center' });
+        x += statW;
+      }
+      doc.line(x, y, x, y + h);
+      doc.text('%', x + pctW / 2, y + 4.3, { align: 'center' });
+
+      return y + h;
+    };
+
+    let y = drawKopAndTitle(false);
+    y = drawTableHeader(y);
+
+    const rowH = 5.5;
+    reportData.students.forEach((s: any, idx: number) => {
+      if (y + rowH > pageH - 18) {
+        doc.addPage();
+        y = drawKopAndTitle(true);
+        y = drawTableHeader(y);
+      }
+
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.18);
+      if (idx % 2 === 1) {
+        doc.setFillColor(248, 250, 252);
+        doc.rect(marginX, y, contentW, rowH, 'FD');
+      } else {
+        doc.rect(marginX, y, contentW, rowH, 'D');
+      }
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.5);
+      doc.setTextColor(30, 41, 59);
+
+      let x = marginX;
+      doc.text(String(idx + 1), x + noW / 2, y + 3.8, { align: 'center' });
+      x += noW;
+      doc.line(x, y, x, y + rowH);
+
+      doc.setFont('helvetica', 'bold');
+      doc.text(String(s.nama || '').slice(0, 27), x + 1.5, y + 3.8);
+      x += namaW;
+      doc.line(x, y, x, y + rowH);
+
+      doc.setFont('helvetica', 'normal');
+      doc.text(String(s.kelas || '').slice(0, 9), x + kelasW / 2, y + 3.8, { align: 'center' });
+      x += kelasW;
+
+      (s.dailyCodes || []).forEach((d: any) => {
+        if (d.isHoliday) {
+          doc.setFillColor(255, 241, 242);
+          doc.rect(x, y, dayW, rowH, 'F');
+        }
+        doc.line(x, y, x, y + rowH);
+        const code = d.code || '';
+        if (code === 'H') doc.setTextColor(5, 150, 105);
+        else if (code === 'S') doc.setTextColor(217, 119, 6);
+        else if (code === 'I') doc.setTextColor(37, 99, 235);
+        else if (code === 'A') doc.setTextColor(225, 29, 72);
+        else if (code === 'L') doc.setTextColor(244, 63, 94);
+        else doc.setTextColor(148, 163, 184);
+
+        doc.setFont('helvetica', code ? 'bold' : 'normal');
+        doc.text(code, x + dayW / 2, y + 3.8, { align: 'center' });
+        x += dayW;
+      });
+
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(5, 150, 105);
+      doc.line(x, y, x, y + rowH);
+      doc.text(String(s.stats?.h ?? 0), x + statW / 2, y + 3.8, { align: 'center' });
+      x += statW;
+
+      doc.setTextColor(217, 119, 6);
+      doc.line(x, y, x, y + rowH);
+      doc.text(String(s.stats?.s ?? 0), x + statW / 2, y + 3.8, { align: 'center' });
+      x += statW;
+
+      doc.setTextColor(37, 99, 235);
+      doc.line(x, y, x, y + rowH);
+      doc.text(String(s.stats?.i ?? 0), x + statW / 2, y + 3.8, { align: 'center' });
+      x += statW;
+
+      doc.setTextColor(225, 29, 72);
+      doc.line(x, y, x, y + rowH);
+      doc.text(String(s.stats?.a ?? 0), x + statW / 2, y + 3.8, { align: 'center' });
+      x += statW;
+
+      doc.setTextColor(67, 56, 202);
+      doc.line(x, y, x, y + rowH);
+      doc.text(`${s.stats?.percent ?? 0}%`, x + pctW / 2, y + 3.8, { align: 'center' });
+
+      y += rowH;
+    });
+
+    // Footer legend + Headmaster signature block
+    if (y + 34 > pageH - 8) {
+      doc.addPage();
+      y = 18;
+    } else {
+      y += 5;
+    }
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Keterangan: H = Hadir  |  S = Sakit  |  I = Izin  |  A = Alpa  |  L = Hari Libur / Akhir Pekan', marginX, y);
+    doc.text(`Dicetak pada: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`, marginX, y + 4.5);
+
+    const sigX = pageW - marginX - 65;
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(8.5);
+    doc.text('Mengetahui,', sigX, y);
+    doc.text('Kepala Sekolah', sigX, y + 4.2);
+
+    const hmName = (schoolProfile.school_headmaster || '').trim() || '( ........................................ )';
+    doc.setFont('helvetica', 'bold');
+    doc.text(hmName, sigX, y + 20);
+    if (schoolProfile.school_headmaster_nip) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.text(`NIP. ${schoolProfile.school_headmaster_nip}`, sigX, y + 24);
+    }
+
+    const safeKelas = kelas ? `_${kelas.replace(/[^a-zA-Z0-9]+/g, '_')}` : '_Semua_Kelas';
+    doc.save(`Rekap_Bulanan_${bulanNama}_${tahun}${safeKelas}.pdf`);
+  };
+
+  const kopContacts = [
+    schoolProfile.school_phone ? `Telp. ${schoolProfile.school_phone}` : '',
+    schoolProfile.school_email ? `Email: ${schoolProfile.school_email}` : '',
+    schoolProfile.school_website ? schoolProfile.school_website : '',
+  ].filter(Boolean).join('  •  ');
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
       <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row justify-between items-center gap-3 bg-slate-50/50">
         <div>
           <h3 className="font-bold text-sm text-slate-800">Rekapitulasi Kehadiran Bulanan</h3>
-          <p className="text-xs text-slate-400">Matriks presensi 1 bulan dengan kalkulasi persentase otomatis</p>
+          <p className="text-xs text-slate-400">Matriks presensi 1 bulan otomatis dilengkapi KOP Sekolah, Bulan &amp; Tahun</p>
         </div>
-        <button
-          onClick={handleExport}
-          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5"
-        >
-          <FileSpreadsheet className="w-3.5 h-3.5" /> Export Excel
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleExportPdf}
+            className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition"
+          >
+            <Printer className="w-3.5 h-3.5" /> Cetak PDF (KOP)
+          </button>
+          <button
+            onClick={handleExport}
+            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" /> Export Excel
+          </button>
+        </div>
+      </div>
+
+      {/* Preview KOP Sekolah & Periode Otomatis */}
+      <div className="px-4 py-4 border-b-2 border-slate-800 bg-white">
+        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+          <div className="w-14 h-14 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 overflow-hidden">
+            {schoolProfile.school_logo ? (
+              <img src={schoolProfile.school_logo} alt="Logo Sekolah" className="w-full h-full object-contain p-1" />
+            ) : (
+              <School className="w-7 h-7 text-indigo-600" />
+            )}
+          </div>
+          <div className="flex-1 text-center">
+            <h4 className="font-extrabold text-sm sm:text-base text-slate-900 tracking-wide uppercase">
+              {schoolProfile.school_name || 'SMP NEGERI 004 JAMBI'}
+            </h4>
+            {(schoolProfile.school_jenjang || schoolProfile.school_npsn) && (
+              <p className="text-[11px] font-bold text-slate-600">
+                {[schoolProfile.school_jenjang, schoolProfile.school_npsn ? `NPSN: ${schoolProfile.school_npsn}` : '']
+                  .filter(Boolean)
+                  .join(' • ')}
+              </p>
+            )}
+            {schoolProfile.school_address && (
+              <p className="text-[11px] text-slate-500 mt-0.5">{schoolProfile.school_address}</p>
+            )}
+            {kopContacts && (
+              <p className="text-[10px] text-slate-400 mt-0.5">{kopContacts}</p>
+            )}
+          </div>
+          <div className="hidden sm:block w-14 shrink-0" />
+        </div>
+        <div className="mt-3 pt-2 border-t border-slate-300 text-center">
+          <p className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
+            Rekapitulasi Kehadiran Bulanan Siswa
+          </p>
+          <p className="text-[11px] font-semibold text-indigo-700 mt-0.5">
+            Bulan: {monthNames[bulan]} {tahun} &nbsp;•&nbsp; Kelas: {kelas || 'Semua Kelas'}
+          </p>
+        </div>
       </div>
 
       <div className="p-4 border-b border-slate-100 flex flex-wrap gap-2 items-center">
@@ -4070,7 +4513,13 @@ function PromosiView({ kelasList, showToast }: { kelasList: string[]; showToast:
 // --------------------------------------------------------------------------
 // 11. KARTU DIGITAL SISWA VIEW
 // --------------------------------------------------------------------------
-function KartuSayaView({ currentUser }: { currentUser: CurrentUser }) {
+function KartuSayaView({
+  currentUser,
+  schoolProfile = DEFAULT_SCHOOL_PROFILE,
+}: {
+  currentUser: CurrentUser;
+  schoolProfile?: SchoolProfile;
+}) {
   const [qrUrl, setQrUrl] = useState('');
 
   useEffect(() => {
@@ -4083,8 +4532,17 @@ function KartuSayaView({ currentUser }: { currentUser: CurrentUser }) {
     <div className="flex justify-center items-center py-8">
       <div className="bg-white rounded-3xl shadow-2xl overflow-hidden w-full max-w-sm border border-slate-200">
         <div className="bg-[rgb(26,25,103)] p-6 text-white text-center">
+          {schoolProfile.school_logo && (
+            <img
+              src={schoolProfile.school_logo}
+              alt="Logo Sekolah"
+              className="w-12 h-12 object-contain mx-auto mb-2 rounded-xl bg-white p-1"
+            />
+          )}
           <h2 className="text-xl font-black tracking-wide">KARTU ABSENSI DIGITAL</h2>
-          <p className="text-[10px] uppercase tracking-widest text-indigo-300 mt-1">SMP NEGERI 004 JAMBI</p>
+          <p className="text-[10px] uppercase tracking-widest text-indigo-300 mt-1">
+            {schoolProfile.school_name}
+          </p>
         </div>
 
         <div className="p-8 text-center bg-slate-50 flex flex-col items-center">

@@ -13,9 +13,11 @@ import {
   FlipHorizontal,
   Search,
   Sparkles,
-  ArrowRight
+  ArrowRight,
+  Lock
 } from 'lucide-react';
 import { api } from '../lib/api.ts';
+import { PERMANENT_COPYRIGHT, DEFAULT_SCHOOL_PROFILE, type SchoolProfile } from '../constants/copyright.ts';
 
 interface SimplePresensiItem {
   nisn: string;
@@ -31,11 +33,13 @@ interface ScannerLiveKioskViewProps {
   onClose: () => void;
   showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
   kelasList?: string[];
+  schoolProfile?: SchoolProfile;
 }
 
 export default function ScannerLiveKioskView({
   onClose,
   showToast,
+  schoolProfile = DEFAULT_SCHOOL_PROFILE,
 }: ScannerLiveKioskViewProps) {
   const [mode, setMode] = useState<'masuk' | 'pulang'>('masuk');
   const [cameraActive, setCameraActive] = useState(false);
@@ -380,15 +384,28 @@ export default function ScannerLiveKioskView({
   return (
     <div className="h-screen max-h-screen w-screen overflow-hidden bg-slate-950 font-sans text-slate-100 flex flex-col select-none">
       {/* Kiosk Top Bar */}
+      <div className="bg-indigo-950 border-b border-indigo-900/80 px-4 md:px-6 py-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold text-indigo-100 shrink-0 select-none">
+        <span className="flex items-center gap-1.5 truncate">
+          <Lock className="w-3 h-3 text-amber-300 shrink-0" />
+          <span className="truncate">{PERMANENT_COPYRIGHT}</span>
+        </span>
+        <span className="text-[10px] font-bold text-emerald-300 uppercase tracking-wider truncate hidden sm:inline">
+          {schoolProfile.school_name}
+        </span>
+      </div>
       <header className="bg-slate-900 border-b border-slate-800 px-4 md:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg shrink-0">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white shadow-lg shadow-emerald-500/20 shrink-0">
-            <QrCode className="w-5 h-5" />
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white shadow-lg shadow-emerald-500/20 shrink-0 overflow-hidden">
+            {schoolProfile.school_logo ? (
+              <img src={schoolProfile.school_logo} alt="Logo Sekolah" className="w-full h-full object-contain bg-white p-0.5" />
+            ) : (
+              <QrCode className="w-5 h-5" />
+            )}
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h1 className="font-extrabold text-sm md:text-base text-white tracking-wide">
-                Scanner Kamera Live Gerbang Sekolah
+                Scanner Kamera Live — {schoolProfile.school_name}
               </h1>
               <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
